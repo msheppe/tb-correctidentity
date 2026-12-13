@@ -23,6 +23,7 @@ let initSettingsDone = {
 };
 
 //capture last recorded state of compose tab to detect changes to "identityId" or to "to"
+const composeChecksInProgress = new Set();
 let composeTabStatus = {}; // key:tabId values: initialIdentityId, allRecipientsList, changedByUs,
 //                             identitySetByUser, origRecipientsList
 
@@ -629,6 +630,10 @@ async function testGetFull(msgId) {
 }
 
 async function checkComposeTab(tab) {
+  if (composeChecksInProgress.has(tab.id)) {
+    return;
+  }
+  composeChecksInProgress.add(tab.id);
   try {
     let gcd = await messenger.compose.getComposeDetails(tab.id);
     let changed = false;
@@ -643,7 +648,7 @@ async function checkComposeTab(tab) {
     let replyHintConsumed = false;
 
     if (entry) {
-      if (entry.identitySetByUser) {
+      if (entry.identitySetByUser || entry.initialSelectionComplete) {
         // user has manually modified identity, so do not change it
         return;
       }
@@ -681,6 +686,7 @@ async function checkComposeTab(tab) {
       ccRecipientsList  : ccRecipientsList,
       relatedMessageId  : relatedMessageId,
       replyHintConsumed : replyHintConsumed,
+      initialSelectionComplete : false,
     };
 
     if (changed) {
@@ -723,11 +729,18 @@ async function checkComposeTab(tab) {
           }
         }
       }
-      handleComposeTabChanged(tab.id, initialIdentityId, currentIdentityId,
-                              allRecipientsList, origRecipientsList);
+      await handleComposeTabChanged(tab.id, initialIdentityId, currentIdentityId,
+                                    allRecipientsList, origRecipientsList);
+      if (gcd.type === "reply" || gcd.type === "forward") {
+        if (composeTabStatus[tab.id]) {
+          composeTabStatus[tab.id].initialSelectionComplete = true;
+        }
+      }
     }
   } catch (error) {
-    /* errors are ignored */
+    console.log("Error checking compose tab:", error);
+  } finally {
+    composeChecksInProgress.delete(tab.id);
   }
 }
 
@@ -748,7 +761,6 @@ async function handleComposeTabChanged(tabId, initialIdentityId, currentIdentity
                                                           allRecipientsList, origRecipientsList);
   if (newIdentityId !== currentIdentityId) {
     // change identityId
-    composeTabStatus[tabId].changedByUs = true;
     let details = {
       identityId : newIdentityId,
     };
@@ -783,14 +795,24 @@ async function handleComposeTabChanged(tabId, initialIdentityId, currentIdentity
         }
       }
 
-      messenger.compose.setComposeDetails(tabId, details);
+      if (!composeTabStatus[tabId] || composeTabStatus[tabId].identitySetByUser) {
+        return;
+      }
+      composeTabStatus[tabId].changedByUs = true;
+      await messenger.compose.setComposeDetails(tabId, details);
     } catch (error) {
-      /* errors are ignored */
+      if (composeTabStatus[tabId]) {
+        composeTabStatus[tabId].changedByUs = false;
+      }
+      throw error;
     }
   }
 }
 
 function onIdentityChangedListener(tab, _identityId) {
+  if (!composeTabStatus[tab.id]) {
+    return;
+  }
   if (composeTabStatus[tab.id].changedByUs) {
     composeTabStatus[tab.id].changedByUs = false;
   } else {
@@ -902,7 +924,8 @@ messenger.composeScripts.register({ js : [{file: "scripts/compose.js"}] });
 installHooksOnExistingComposeTabs();
 
 messenger.browserAction.onClicked.addListener(browserActionClicked);
-messenger.tabs.onRemoved.addListener((_tabId, removeInfo) => {
+messenger.tabs.onRemoved.addListener((tabId, removeInfo) => {
+  delete composeTabStatus[tabId];
   if (removeInfo.isWindowClosing) {
     messenger.exp.uninstallOnRecipientsChangedHook(removeInfo.windowId);
   }
