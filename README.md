@@ -3,14 +3,14 @@ Thunderbird Add-on "Correct Identity"
 
 Correct Identity helps you to use your preferred identity when sending messages, by:
 
-Letting you better configure default identities to be used when composing new messages from scratch.<br>
-Detecting and using the identity for which you received the message you're replying to.<br>
-Changing identities on the fly when typing recipients that match keywords.<br>
-Warning you before sending a message from an identity if its recipients match one or more search terms
-you configured for the identity (regular expressions supported).
+Letting you better configure default identities to be used when composing new messages from scratch.  
+Detecting and using the identity for which you received the message you're replying to.  
+Changing identities on the fly when typing recipients that match keywords.  
+Warning you before sending a message from an identity if its recipients match one or more search terms 
+you configured for the identity (regular expressions supported).  
 
-This add-on currently supports Thunderbird versions 115.0 and higher.<br>
-Tested through version 162.0
+This add-on currently supports Thunderbird versions 115.0 and higher.  
+(Tested through version 162.0)
 
 
 **Version history:**
