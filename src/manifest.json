@@ -2,8 +2,8 @@
   "manifest_version": 2,
   "name": "__MSG_extensionName__",
   "description": "__MSG_extensionDescription__",
-  "version": "_VERSION_WILL_BE_FILLED_BY_MAKE_XPI_SCRIPT_",
-  "author": "L. Dreier",
+  "version": "2.7.0-msheppe",
+  "author": "Matthias Sheppe",
   "applications": {
     "gecko": {
       "id": "{47ef7cc0-2201-11da-8cd6-0800200c9a66}",
@@ -12,8 +12,8 @@
     }
   },
   "icons": {
-  "32": "icon.svg",
-  "64": "icon.svg"
+  "32": "icons/icon.svg",
+  "64": "icons/icon.svg"
   },
   "default_locale": "en-US",
   "permissions": ["accountsRead", "messagesRead", "compose", "storage", "addressBooks"],
