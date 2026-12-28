@@ -20,7 +20,7 @@ Tested through version 162.0
 Added workarounds for Thunderbird's embedded-image recursion bug<br> 
 <br> 
 2.7.0  - 2026-12-27<br>
-Directory cleanup
+Directory cleanup<br>
 <br> 
 2.6.11 - 2026-12-19<br> 
 Pre-fork, TB 115.0 - 162.x<br> 
