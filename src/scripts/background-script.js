@@ -619,18 +619,19 @@ async function sendConfirm(identityId, recipients) {
   );
 }
 
-async function testGetFull(msgId) {
-  try {
-    let msgPart = await messenger.messages.getFull(msgId);
-    console.log("getFull(msgId): MessagePart.headers", msgPart.headers);
-  } catch (error) {
-    console.log("Error: messages.getFull failed ", error);
-  }
-}
-
 async function checkComposeTab(tab) {
   try {
+
+    let start = performance.now();
+
+    console.log("CI: getComposeDetails starting", tab.id);
+
     let gcd = await messenger.compose.getComposeDetails(tab.id);
+
+    console.log("CI: getComposeDetails completed",
+            performance.now() - start, "ms",
+            gcd.type, gcd.relatedMessageId);
+
     let changed = false;
     let allRecipientsList = [];
     let toRecipientsList = [];
@@ -645,13 +646,19 @@ async function checkComposeTab(tab) {
     if (entry) {
       if (entry.identitySetByUser) {
         // user has manually modified identity, so do not change it
-        return;
+        return true;
       }
 
       // get current values
       initialIdentityId = entry.initialIdentityId;
       allRecipientsList = entry.allRecipientsList;
-      relatedMessageId  = entry.relatedMessageId;
+
+      relatedMessageId = gcd.relatedMessageId || entry.relatedMessageId;
+
+      if (relatedMessageId !== entry.relatedMessageId) {
+        changed = true;
+      }
+
       replyHintConsumed = entry.replyHintConsumed;
 
       // check if recipients have changed
@@ -686,8 +693,12 @@ async function checkComposeTab(tab) {
     if (changed) {
       let origRecipientsList = [];
       if (relatedMessageId) {
-        testGetFull(relatedMessageId);
+
+        console.log("CI: messages.get starting");
         let msgHdr = await messenger.messages.get(relatedMessageId);
+        console.log("CI: messages.get completed",
+              performance.now() - start, "ms");
+
         // recipients is only "to", append also "cc"
         origRecipientsList = msgHdr.recipients.concat(msgHdr.ccList);
 
@@ -699,7 +710,22 @@ async function checkComposeTab(tab) {
 
         if (settings.additionalHeaderFields) {
           // we should also collect information from other header fields
-          let msgPart = await messenger.messages.getFull(relatedMessageId);
+
+	  let msgPart;
+
+          console.log("CI: getHeaders starting");
+
+	  if (typeof messenger.messages.getHeaders === "function") {
+	    msgPart = {
+	      headers: await messenger.messages.getHeaders(relatedMessageId)
+	    };
+	  } else {
+	    msgPart = await messenger.messages.getFull(relatedMessageId);
+	  }
+
+          console.log("CI: getHeaders completed",
+                 performance.now() - start, "ms");
+
           console.log("getFull(msgId): MessagePart.headers", msgPart.headers);
           // add found headers to begining of origRecipientsList, to keep order, we start with last key
           for (let i = settings.additionalHeaderFields.length - 1; i >= 0; i--) {
@@ -723,11 +749,14 @@ async function checkComposeTab(tab) {
           }
         }
       }
-      handleComposeTabChanged(tab.id, initialIdentityId, currentIdentityId,
+
+      await handleComposeTabChanged(tab.id, initialIdentityId, currentIdentityId,
                               allRecipientsList, origRecipientsList);
     }
+      return true;
   } catch (error) {
-    /* errors are ignored */
+      console.error("CI: checkComposeTab failed", error);
+      return false;
   }
 }
 
@@ -783,14 +812,24 @@ async function handleComposeTabChanged(tabId, initialIdentityId, currentIdentity
         }
       }
 
-      messenger.compose.setComposeDetails(tabId, details);
+    console.log("CI: setComposeDetails starting", details);
+
+    await messenger.compose.setComposeDetails(tabId, details);
+
+    console.log("CI: setComposeDetails completed");
+
     } catch (error) {
-      /* errors are ignored */
+      console.error("Correct Identity: identity change failed", error);
+      throw error;
     }
   }
 }
 
 function onIdentityChangedListener(tab, _identityId) {
+  if (!composeTabStatus[tab.id]) {
+    return;
+  }
+
   if (composeTabStatus[tab.id].changedByUs) {
     composeTabStatus[tab.id].changedByUs = false;
   } else {
@@ -831,6 +870,7 @@ function handleMessage(request, sender, sendResponse) {
     dialogResults[request.windowId] = request.result;
     messenger.windows.remove(request.windowId);
   } else if (request.msgType === "NEW_COMPOSE_TAB_READY") {
+    console.log("CI: NEW_COMPOSE_TAB_READY received", sender.tab.id);
     onComposeTabReady(sender.tab);
   } else {
     console.log("UNDEFINED_MSG_TYPE:", request.msgType);
@@ -860,6 +900,7 @@ function handleMessage(request, sender, sendResponse) {
 
 async function onRecipientsChanged(tabId) {
   try {
+    console.log("CI: onRecipientsChanged", tabId);
     let tab = await messenger.tabs.get(tabId);
     checkComposeTab(tab);
   } catch(error) {
@@ -868,6 +909,7 @@ async function onRecipientsChanged(tabId) {
 }
 
 function onComposeTabReady(tab) {
+  console.log("CI: onComposeTabReady starting", tab.id);
   messenger.exp.installOnRecipientsChangedHook(tab.id, tab.windowId);
   checkComposeTab(tab);
 }
@@ -902,10 +944,59 @@ messenger.composeScripts.register({ js : [{file: "scripts/compose.js"}] });
 installHooksOnExistingComposeTabs();
 
 messenger.browserAction.onClicked.addListener(browserActionClicked);
-messenger.tabs.onRemoved.addListener((_tabId, removeInfo) => {
+
+messenger.tabs.onRemoved.addListener((tabId, removeInfo) => {
+  delete composeTabStatus[tabId];
+
   if (removeInfo.isWindowClosing) {
     messenger.exp.uninstallOnRecipientsChangedHook(removeInfo.windowId);
   }
+});
+
+messenger.tabs.onCreated.addListener((tab) => {
+  if (tab.type !== "messageCompose") {
+    return;
+  }
+
+  let attempts = 0;
+  const maxAttempts = 10;
+  const retryDelay = 500;
+
+  async function initialize() {
+    if (composeTabStatus[tab.id]) {
+      return;
+    }
+
+    let currentTab;
+
+    try {
+      currentTab = await messenger.tabs.get(tab.id);
+    } catch (error) {
+      // Compose tab no longer exists.
+      return;
+    }
+
+    attempts++;
+
+    console.log("CI: fallback attempt", attempts, tab.id);
+
+    let result = await checkComposeTab(currentTab);
+
+    console.log("CI: fallback returned", result, tab.id);
+
+    if (result) {
+        return;
+        }
+
+    if (attempts < maxAttempts) {
+      console.log("CI: scheduling retry", tab.id);
+      setTimeout(initialize, retryDelay);
+    } else {
+      console.warn("CI: fallback exhausted", tab.id);
+    }
+  }
+
+  setTimeout(initialize, 1000);
 });
 
 // to test empty storage uncomment next line once

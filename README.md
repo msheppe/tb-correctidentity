@@ -1,14 +1,33 @@
-Thunderbird Add-on "Correct Identity" (v2.6.x)
-==============================================
+Thunderbird Add-on "Correct Identity"
+=====================================
 
-This add-on version works with Thunderbird versions >= 115.0
-(Tested up to version 137)
+Correct Identity helps you to use your preferred identity when sending messages, by:
 
-Version Support History:  
-Version v2.5.3 supports Thunderbird version >= 102.0  
-Version v2.3.2 supports Thunderbird version >= 91.0  
-Version v2.0.1 supports Thunderbird version >= 78.0  
+Letting you better configure default identities to be used when composing new messages from scratch.
+Detecting and using the identity for which you received the message you're replying to.
+Changing identities on the fly when typing recipients that match keywords.
+Warning you before sending a message from an identity if its recipients match one or more search terms 
+you configured for the identity (regular expressions supported).
 
+
+This add-on currently supports Thunderbird versions 115.0 - 162.x
+Tested through version 162.0
+
+
+**Version history:**
+
+2.7.1  - 2026-12-27<br>
+Added workarounds for Thunderbird's embedded-image recursion bug<br> 
+<br> 
+2.7.0  - 2026-12-27<br>
+Directory cleanup
+<br> 
+2.6.11 - 2026-12-19<br> 
+Pre-fork, TB 115.0 - 162.x<br> 
+<br> 
+See src/CHANGELOG for additional history
+
+----------
 
 It's a **perfect alternative/continuation**
 
@@ -20,10 +39,31 @@ framework called [WebExtension](https://webextension-api.thunderbird.net/).
 
 Check also the built-in features of Thunderbird which also evolve over time.
 
-The add-on comes in 5 different languages. Here is a screenshot of the settings
-window:
+The add-on comes in 5 different languages (English, German, French, Japanese, and Dutch).
+
+Here is a screenshot of the settings window:
 
 ![Settings window](images/settings.png)
+
+
+Installation
+------------
+
+The github repository [msheppe/tb-correctidentity](https://github.com/msheppe/tb-correctidentity) holds my latest version of the add-on.
+
+The file correct_identity_xpi.zip contains two pre-built versions of the plugin:
+
+* correct_identity.xpi is the standard production version.
+
+* correct_identity_dev.xpi has the same content, but has no limitation on the highest supported Thunderbird version ("strict_max_version").  Use this version to test 
+this add-on with newer Thunderbird versions not known at date of the add-on release (Feedback welcome).
+
+After extracting an xpi file from the zip:
+Open Thunderbird, go to /Add-ons/, and click /Install add-on from file/
+Choose the extracted .xpi file.
+
+The add-on can now be configured in the add-on manager tab.
+
 
 Using Correct Identity
 ----------------------
@@ -36,6 +76,7 @@ The configuration reflects the Thunderbird concept of "accounts" and "identities
 * identities: are the email addresses available for composing emails. Typically the main email address of the accounts plus the configured aliases. Each identity is bound to a specific account.
 
 The typical configurations use lists of "regular expressions". In the simplest from this could be complete email addresses or parts of email addresses.
+
 
 Features
 --------
@@ -103,41 +144,6 @@ Configuration Shortcut
 When this add-on is installed, a small icon "Ci" appears in the Thunderbird toolbar.
 This icon provides a shortcut to the add-on configuration page.
 
-Installation
-------------
-The github repository [dennisverspuij/tb-correctidentity](https://github.com/dennisverspuij/tb-correctidentity) holds the latest (development) version of the add-on.
-The version available at [Thunderbird Add-ons site](https://addons.thunderbird.net/de/thunderbird/addon/correct-identity/) will be updated regularly.
-
-Steps for installation (local build):
-1. Download this repository
-2. In the repository folder, execute `./make_xpi.sh` to create an .xpi file
-4. Open Thunderbird, go to /Add-ons/, and click /Install add-on from file/
-5. Choose the .xpi file in the repository folder
-
-The .xpi files come in two flavors:
-* correct_identity_vX.Y.Z.xpi is a version which could (in theory) be released to the [official Thunderbird add-on store](https://addons.thunderbird.net/)
-* correct_identity_vX.Y.Z_dev.xpi has the same content, but has no limitation on the highest supported Thunderbird version ("strict_max_version"). Use this version to test this add-on on newer Thunderbird versions not known at date of the add-on release. (Feedback welcome).
-
-The add-on can now be configured in the add-on manager tab.
-
-
-Alternatively you can directly download an .xpi file from the "Releases" section.
-
-
-Development & Contributing
---------------------------
-
-1. Fork this repo and download it with `git pull`
-2. Call `./make_xpi.sh` in the repo
-3. In Thunderbird, Menu /Extras/ → /Development Tools/ → /Debug Add-ons/
-4. /Load temporary Add-on/ and select the .xpi file
-5. Then you can press /Reload/
-6. …
-7. Send us a pull request!
-
-Note that you have to generate a .xpi file *with the same name* whenever you change the source code. You can use a file watcher like inotify to automate this.
-
-In Menu /Extras/ → /Development Tools/ you'll also find a dev console and more debugging tools.
 
 Third-party software
 --------------------
@@ -156,11 +162,10 @@ Flow diagram to determine the final "from" identity and email-address:
 ![Flow Diagram](images/flow-flow.png)
 
 
-
 Acknowledgment
 --------------
 
-Many thanks to @dennisverspuij, the original author , and to @ldreier who ported this add-on to Thunderbird 67!
+Many thanks to @dennisverspuij, the original author, and to @ldreier who ported this add-on to Thunderbird 67!
 
 
 Trivia

@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "__MSG_extensionName__",
   "description": "__MSG_extensionDescription__",
-  "version": "2.7.0-msheppe",
+  "version": "2.7.1-msheppe",
   "author": "Matthias Sheppe",
   "applications": {
     "gecko": {
